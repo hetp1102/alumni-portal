@@ -1,0 +1,313 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+enum Role {
+  STUDENT
+  ALUMNI
+  ADMIN
+}
+
+enum UserStatus {
+  ONBOARDING
+  PENDING_VERIFICATION
+  ACTIVE
+  SUSPENDED
+}
+
+enum VerificationStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+enum JobStatus {
+  ACTIVE
+  REMOVED
+}
+
+enum ReferralStatus {
+  APPLIED
+  RESUME_REVIEWED
+  REFERRED
+  INTERVIEWING
+  HIRED
+  REJECTED
+  WITHDRAWN
+}
+
+enum ReportStatus {
+  OPEN
+  RESOLVED
+  DISMISSED
+}
+
+enum ReportTarget {
+  JOB_POST
+  USER
+}
+
+model User {
+  id              String     @id @default(cuid())
+  email           String     @unique
+  name            String?
+  role            Role       @default(STUDENT)
+  status          UserStatus @default(ONBOARDING)
+  timezone        String     @default("UTC")
+  emailVerifiedAt DateTime?  @map("email_verified_at")
+  deletedAt       DateTime?  @map("deleted_at")
+  createdAt       DateTime   @default(now()) @map("created_at")
+  updatedAt       DateTime   @updatedAt @map("updated_at")
+
+  profile               Profile?
+  verificationRequests  VerificationRequest[] @relation("VerificationSubject")
+  reviewedVerifications VerificationRequest[] @relation("VerificationReviewer")
+  slots                 AvailabilitySlot[]
+  bookings              Booking[]
+  feedbackGiven         SessionFeedback[]
+  jobPosts              JobPost[]
+  applications          ReferralApplication[]
+  referralEvents        ReferralEvent[]
+  notifications         Notification[]
+  reportsFiled          Report[]              @relation("ReportReporter")
+  reportsResolved       Report[]              @relation("ReportResolver")
+
+  @@index([role, status])
+  @@map("users")
+}
+
+model Profile {
+  id               String    @id @default(cuid())
+  userId           String    @unique @map("user_id")
+  headline         String?
+  bio              String?
+  skills           String[]
+  targetRoles      String[]  @map("target_roles")
+  targetCompanies  String[]  @map("target_companies")
+  batchYear        Int?      @map("batch_year")
+  department       String?
+  company          String?
+  jobTitle         String?   @map("job_title")
+  linkedinUrl      String?   @map("linkedin_url")
+  resumeKey        String?   @map("resume_key")
+  resumeName       String?   @map("resume_name")
+  resumeUploadedAt DateTime? @map("resume_uploaded_at")
+  createdAt        DateTime  @default(now()) @map("created_at")
+  updatedAt        DateTime  @updatedAt @map("updated_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([batchYear])
+  @@index([company])
+  @@index([skills], type: Gin)
+  @@map("profiles")
+}
+
+model VerificationRequest {
+  id          String             @id @default(cuid())
+  userId      String             @map("user_id")
+  batchYear   Int                @map("batch_year")
+  department  String
+  company     String
+  jobTitle    String             @map("job_title")
+  linkedinUrl String?            @map("linkedin_url")
+  status      VerificationStatus @default(PENDING)
+  reviewedBy  String?            @map("reviewed_by")
+  reviewNote  String?            @map("review_note")
+  reviewedAt  DateTime?          @map("reviewed_at")
+  createdAt   DateTime           @default(now()) @map("created_at")
+  updatedAt   DateTime           @updatedAt @map("updated_at")
+
+  user     User  @relation("VerificationSubject", fields: [userId], references: [id], onDelete: Cascade)
+  reviewer User? @relation("VerificationReviewer", fields: [reviewedBy], references: [id], onDelete: SetNull)
+
+  @@index([userId])
+  @@index([reviewedBy])
+  @@index([status, createdAt])
+  @@map("verification_requests")
+}
+
+model AvailabilitySlot {
+  id        String    @id @default(cuid())
+  alumniId  String    @map("alumni_id")
+  startsAt  DateTime  @map("starts_at")
+  endsAt    DateTime  @map("ends_at")
+  deletedAt DateTime? @map("deleted_at")
+  createdAt DateTime  @default(now()) @map("created_at")
+  updatedAt DateTime  @updatedAt @map("updated_at")
+
+  alumni  User     @relation(fields: [alumniId], references: [id], onDelete: Cascade)
+  booking Booking?
+
+  @@unique([alumniId, startsAt])
+  @@index([startsAt])
+  @@map("availability_slots")
+}
+
+model Booking {
+  id        String   @id @default(cuid())
+  slotId    String   @unique @map("slot_id")
+  studentId String   @map("student_id")
+  topic     String?
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  slot     AvailabilitySlot @relation(fields: [slotId], references: [id], onDelete: Cascade)
+  student  User             @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  feedback SessionFeedback?
+
+  @@index([studentId])
+  @@map("bookings")
+}
+
+model SessionFeedback {
+  id             String   @id @default(cuid())
+  bookingId      String   @unique @map("booking_id")
+  studentId      String   @map("student_id")
+  rating         Int
+  helpfulness    Int
+  preparedness   Int
+  wouldRecommend Boolean  @map("would_recommend")
+  comments       String?
+  createdAt      DateTime @default(now()) @map("created_at")
+  updatedAt      DateTime @updatedAt @map("updated_at")
+
+  booking Booking @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  student User    @relation(fields: [studentId], references: [id], onDelete: Cascade)
+
+  @@index([studentId])
+  @@map("session_feedback")
+}
+
+model JobPost {
+  id          String    @id @default(cuid())
+  alumniId    String    @map("alumni_id")
+  title       String
+  company     String
+  location    String
+  description String
+  status      JobStatus @default(ACTIVE)
+  deletedAt   DateTime? @map("deleted_at")
+  createdAt   DateTime  @default(now()) @map("created_at")
+  updatedAt   DateTime  @updatedAt @map("updated_at")
+
+  alumni       User                  @relation(fields: [alumniId], references: [id], onDelete: Cascade)
+  applications ReferralApplication[]
+
+  @@index([alumniId])
+  @@index([status, createdAt])
+  @@index([company])
+  @@map("job_posts")
+}
+
+model ReferralApplication {
+  id                 String         @id @default(cuid())
+  studentId          String         @map("student_id")
+  jobPostId          String         @map("job_post_id")
+  status             ReferralStatus @default(APPLIED)
+  note               String?
+  resumeSnapshotKey  String         @map("resume_snapshot_key")
+  resumeSnapshotName String         @map("resume_snapshot_name")
+  createdAt          DateTime       @default(now()) @map("created_at")
+  updatedAt          DateTime       @updatedAt @map("updated_at")
+
+  student User            @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  jobPost JobPost         @relation(fields: [jobPostId], references: [id], onDelete: Cascade)
+  events  ReferralEvent[]
+
+  @@unique([studentId, jobPostId])
+  @@index([jobPostId])
+  @@index([studentId, status])
+  @@map("referral_applications")
+}
+
+model ReferralEvent {
+  id            String          @id @default(cuid())
+  applicationId String          @map("application_id")
+  actorId       String          @map("actor_id")
+  fromStatus    ReferralStatus? @map("from_status")
+  toStatus      ReferralStatus  @map("to_status")
+  note          String?
+  createdAt     DateTime        @default(now()) @map("created_at")
+  updatedAt     DateTime        @updatedAt @map("updated_at")
+
+  application ReferralApplication @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+  actor       User                @relation(fields: [actorId], references: [id], onDelete: Cascade)
+
+  @@index([applicationId, createdAt])
+  @@index([actorId])
+  @@map("referral_events")
+}
+
+model Notification {
+  id        String    @id @default(cuid())
+  userId    String    @map("user_id")
+  type      String
+  title     String
+  body      String?
+  href      String?
+  readAt    DateTime? @map("read_at")
+  createdAt DateTime  @default(now()) @map("created_at")
+  updatedAt DateTime  @updatedAt @map("updated_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+  @@index([userId, readAt])
+  @@map("notifications")
+}
+
+model Report {
+  id             String       @id @default(cuid())
+  reporterId     String       @map("reporter_id")
+  targetType     ReportTarget @map("target_type")
+  targetId       String       @map("target_id")
+  reason         String
+  status         ReportStatus @default(OPEN)
+  resolvedBy     String?      @map("resolved_by")
+  resolutionNote String?      @map("resolution_note")
+  resolvedAt     DateTime?    @map("resolved_at")
+  createdAt      DateTime     @default(now()) @map("created_at")
+  updatedAt      DateTime     @updatedAt @map("updated_at")
+
+  reporter User  @relation("ReportReporter", fields: [reporterId], references: [id], onDelete: Cascade)
+  resolver User? @relation("ReportResolver", fields: [resolvedBy], references: [id], onDelete: SetNull)
+
+  @@index([reporterId])
+  @@index([resolvedBy])
+  @@index([status, createdAt])
+  @@index([targetType, targetId])
+  @@map("reports")
+}
+
+model OtpCode {
+  id         String    @id @default(cuid())
+  email      String
+  codeHash   String    @map("code_hash")
+  expiresAt  DateTime  @map("expires_at")
+  attempts   Int       @default(0)
+  consumedAt DateTime? @map("consumed_at")
+  createdAt  DateTime  @default(now()) @map("created_at")
+  updatedAt  DateTime  @updatedAt @map("updated_at")
+
+  @@index([email, createdAt])
+  @@index([expiresAt])
+  @@map("otp_codes")
+}
+
+model RateLimit {
+  key         String   @id
+  windowStart DateTime @map("window_start")
+  count       Int
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @default(now()) @updatedAt @map("updated_at")
+
+  @@index([windowStart])
+  @@map("rate_limits")
+}
