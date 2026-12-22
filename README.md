@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 # Alumni Mentorship & Job Referral Portal
 
 Students book mock interviews with verified alumni and ask them for job referrals. Every step is tracked in the app instead of scattered LinkedIn DMs.
@@ -154,3 +155,6 @@ These were assumptions, because the brief left them open. Each is a small change
 7. **Seed resumes are placeholders:** demo "View resume" links return an error until a real PDF exists at `seed/demo-resume.pdf` in the bucket.
 8. **Search runs in memory** over up to 300 active alumni. That is fine for a campus; move it to SQL if the alumni count grows into the thousands.
 9. **UI components** are hand-written in the shadcn style (`components.json` is included), so you can add more with `npx shadcn add`.
+=======
+# alumni-portal
+>>>>>>> fb17efb7bcfaac96b2ea5c4a1a22475da1ea33d1
