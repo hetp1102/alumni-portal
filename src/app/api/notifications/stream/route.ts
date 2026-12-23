@@ -21,8 +21,8 @@ export async function GET(req: Request) {
   const stream = new ReadableStream({
     start(controller) {
       let closed = false;
-      let interval: ReturnType<typeof setInterval> | undefined;
-      let timeout: ReturnType<typeof setTimeout> | undefined;
+      const interval: ReturnType<typeof setInterval> | undefined;
+      const timeout: ReturnType<typeof setTimeout> | undefined;
 
       const send = (chunk: string) => {
         if (!closed) controller.enqueue(encoder.encode(chunk));
